@@ -47,7 +47,10 @@ public class InventarioConsumer {
             throw new IllegalArgumentException("Evento de pedido incompleto");
         }
         // Caso de prueba: producto "ERROR" fuerza el envío al DLT.
+        // Antes de fallar dejamos el pedido marcado como RECHAZADO para que el
+        // negocio vea el resultado; el mensaje igualmente viaja al tópico DLT.
         if ("ERROR".equalsIgnoreCase(evento.producto())) {
+            pedidoService.actualizarEstado(evento.pedidoId(), "RECHAZADO");
             throw new IllegalArgumentException(
                     "Producto inválido para inventario: " + evento.producto());
         }

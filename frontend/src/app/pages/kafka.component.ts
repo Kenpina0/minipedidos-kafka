@@ -30,7 +30,7 @@ import { ApiService, TopicoInfo, GrupoInfo, ConsumerLag } from '../core/api.serv
       <div class="scroll-x">
         <table>
           <thead>
-            <tr><th>Tópico</th><th>Particiones</th><th>Detalle (líder / réplicas / ISR)</th><th>Config clave</th><th></th></tr>
+            <tr><th>Tópico</th><th>Particiones</th><th>Mensajes</th><th>Detalle (líder / réplicas / ISR)</th><th>Config clave</th><th></th></tr>
           </thead>
           <tbody>
             <tr *ngFor="let t of topicos">
@@ -39,6 +39,11 @@ import { ApiService, TopicoInfo, GrupoInfo, ConsumerLag } from '../core/api.serv
                 <div><span class="badge badge-warn" *ngIf="t.internal">interno</span></div>
               </td>
               <td class="mono">{{ t.partitionCount }}</td>
+              <td class="mono">
+                <b [style.color]="(t.messageCount || 0) > 0 ? 'var(--kafka)' : 'var(--muted)'">
+                  {{ t.messageCount !== undefined && t.messageCount >= 0 ? t.messageCount : '—' }}
+                </b>
+              </td>
               <td>
                 <div class="parts">
                   <div class="part" *ngFor="let p of t.partitions">

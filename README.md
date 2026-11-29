@@ -298,9 +298,11 @@ funcional lo adjunta en cada llamada. En un despliegue real el emisor es el **ID
 
 - [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — diagramas, decisiones y flujo de eventos
 - [`docs/MAPEO_RUBRICA_EP5.md`](docs/MAPEO_RUBRICA_EP5.md) — cada ítem de la pauta y dónde está resuelto
+- [`docs/COMO_HACERLO_FUNCIONAR.md`](docs/COMO_HACERLO_FUNCIONAR.md) — cómo levantar todo desde cero (Docker y local) + checklist de verificación
 - [`docs/GUIA_DEMO_EP6.md`](docs/GUIA_DEMO_EP6.md) — guion paso a paso del video de presentación
 - [`docs/presentacion/EP6_MiniPedidos_Kafka.pptx`](docs/presentacion/EP6_MiniPedidos_Kafka.pptx) — deck de 19 diapositivas (9,6 min) con notas del orador
 - [`docs/presentacion/EP6_MiniPedidos_Kafka.mp4`](docs/presentacion/EP6_MiniPedidos_Kafka.mp4) — video base con subtítulos quemados para narrar encima
+- [`docs/presentacion/DEMO_MiniPedidos_Web.mp4`](docs/presentacion/DEMO_MiniPedidos_Web.mp4) — **demo real de la aplicación web** (4 min): login JWT, pedidos, panel Kafka, panel Rabbit, DLT y DLQ
 - [`docs/presentacion/EP6_subtitulos.srt`](docs/presentacion/EP6_subtitulos.srt) — subtítulos del video
 
 ---

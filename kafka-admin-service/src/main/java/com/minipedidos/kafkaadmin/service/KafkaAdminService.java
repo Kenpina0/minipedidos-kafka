@@ -167,7 +167,27 @@ public class KafkaAdminService {
         } catch (Exception ex) {
             configs = Map.of();
         }
-        return new TopicInfo(desc.name(), desc.isInternal(), desc.partitions().size(), parts, configs);
+        long total = contarMensajes(desc.name(), desc.partitions().size());
+        return new TopicInfo(desc.name(), desc.isInternal(), desc.partitions().size(), parts, configs, total);
+    }
+
+    /**
+     * Suma el offset final (log-end offset) de todas las particiones del tópico.
+     * Es el número total de mensajes escritos en el tópico.
+     */
+    private long contarMensajes(String topic, int particiones) {
+        try {
+            Map<TopicPartition, OffsetSpec> req = new HashMap<>();
+            for (int i = 0; i < particiones; i++) {
+                req.put(new TopicPartition(topic, i), OffsetSpec.latest());
+            }
+            Map<TopicPartition, ListOffsetsResult.ListOffsetsResultInfo> res =
+                    admin.listOffsets(req).all().get(TIMEOUT, TimeUnit.SECONDS);
+            return res.values().stream().mapToLong(ListOffsetsResult.ListOffsetsResultInfo::offset).sum();
+        } catch (Exception ex) {
+            log.warn("No se pudo contar mensajes de {}: {}", topic, ex.getMessage());
+            return -1L;
+        }
     }
 
     private PartitionInfoDto toPartition(TopicPartitionInfo p) {

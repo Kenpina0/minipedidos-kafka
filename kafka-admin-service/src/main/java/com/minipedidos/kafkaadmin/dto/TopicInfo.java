@@ -9,6 +9,7 @@ public record TopicInfo(
         boolean internal,
         int partitionCount,
         List<PartitionInfoDto> partitions,
-        Map<String, String> configs
+        Map<String, String> configs,
+        long messageCount
 ) {
 }

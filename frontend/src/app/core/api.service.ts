@@ -33,6 +33,7 @@ export interface TopicoInfo {
   partitionCount: number;
   partitions: ParticionInfo[];
   configs: Record<string, string>;
+  messageCount?: number;
 }
 
 export interface GrupoInfo {
