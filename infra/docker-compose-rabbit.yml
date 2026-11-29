@@ -1,0 +1,78 @@
+# =============================================================================
+#  MiniPedidos - Clúster RabbitMQ de 2 nodos + plugin de management
+#  Uso:  docker compose -f infra/docker-compose-rabbit.yml up -d
+#  Management UI:  http://localhost:15672  (guest / guest)
+#  Nodo 2 UI:      http://localhost:15673
+# =============================================================================
+name: minipedidos-rabbit
+
+services:
+  rabbitmq-1:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq-1
+    hostname: rabbitmq-1
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # Management UI / HTTP API
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_ERLANG_COOKIE: "MINIPEDIDOS_CLUSTER_COOKIE_2025"
+      RABBITMQ_NODENAME: rabbit@rabbitmq-1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit loopback_users []"
+    volumes:
+      - rabbit1-data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    networks: [rabbit-net]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  rabbitmq-2:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq-2
+    hostname: rabbitmq-2
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_ERLANG_COOKIE: "MINIPEDIDOS_CLUSTER_COOKIE_2025"
+      RABBITMQ_NODENAME: rabbit@rabbitmq-2
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbit loopback_users []"
+    volumes:
+      - rabbit2-data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    networks: [rabbit-net]
+    depends_on:
+      rabbitmq-1: {condition: service_healthy}
+
+  # Une rabbitmq-2 al clúster de rabbitmq-1 y crea las colas/exchanges del proyecto.
+  rabbit-cluster-init:
+    image: rabbitmq:3.13-management
+    container_name: rabbit-cluster-init
+    hostname: rabbit-cluster-init
+    depends_on:
+      rabbitmq-1: {condition: service_healthy}
+      rabbitmq-2: {condition: service_started}
+    environment:
+      RABBITMQ_ERLANG_COOKIE: "MINIPEDIDOS_CLUSTER_COOKIE_2025"
+    volumes:
+      - ./rabbitmq/init-cluster.sh:/init-cluster.sh:ro
+    entrypoint: ["/bin/bash", "/init-cluster.sh"]
+    networks: [rabbit-net]
+    restart: "no"
+
+networks:
+  rabbit-net:
+    name: minipedidos-rabbit-net
+    driver: bridge
+
+volumes:
+  rabbit1-data: {}
+  rabbit2-data: {}

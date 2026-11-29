@@ -1,0 +1,133 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,DejaVu Sans,40,&H00FFFFFF,&H00FFFFFF,&H00101828,&H99101828,-1,0,0,0,100,100,0,0,3,10,0,2,120,120,46,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.15,Sub,,0,0,0,,Buenos días. Somos el equipo de MiniPedidos y vamos a presentar cómo integramos
+Dialogue: 0,0:00:05.20,0:00:10.35,Sub,,0,0,0,,Apache Kafka y RabbitMQ en una arquitectura cloud native para procesar pedidos en
+Dialogue: 0,0:00:10.40,0:00:15.55,Sub,,0,0,0,,tiempo real. En ocho minutos mostraremos la arquitectura, la justificación del diseño de
+Dialogue: 0,0:00:15.60,0:00:20.75,Sub,,0,0,0,,tópicos, el flujo completo de eventos, la administración y supervisión de la plataforma,
+Dialogue: 0,0:00:20.80,0:00:25.95,Sub,,0,0,0,,y una demostración en vivo.
+Dialogue: 0,0:00:26.00,0:00:31.95,Sub,,0,0,0,,La presentación sigue un hilo conductor de cinco bloques: primero la arquitectura, luego
+Dialogue: 0,0:00:32.00,0:00:37.95,Sub,,0,0,0,,el diseño de tópicos, después el diseño de eventos y el flujo completo,
+Dialogue: 0,0:00:38.00,0:00:43.95,Sub,,0,0,0,,a continuación la operación y supervisión de la plataforma, y cerramos con la
+Dialogue: 0,0:00:44.00,0:00:49.95,Sub,,0,0,0,,demostración en vivo del sistema funcionando.
+Dialogue: 0,0:00:50.00,0:00:54.95,Sub,,0,0,0,,La arquitectura tiene cinco capas. El frontend Angular se autentica contra el IDaaS
+Dialogue: 0,0:00:55.00,0:00:59.95,Sub,,0,0,0,,y obtiene un JWT. Todas las llamadas pasan por el API Manager, que
+Dialogue: 0,0:01:00.00,0:01:04.95,Sub,,0,0,0,,valida el token antes de enrutar. El microservicio de pedidos publica el mismo
+Dialogue: 0,0:01:05.00,0:01:09.95,Sub,,0,0,0,,evento por dos canales: Kafka para streaming y analitica, y RabbitMQ para el
+Dialogue: 0,0:01:10.00,0:01:14.95,Sub,,0,0,0,,procesamiento de tareas. La capa de observabilidad la forman Kafka-UI, el panel de
+Dialogue: 0,0:01:15.00,0:01:19.95,Sub,,0,0,0,,administracion y la API de gestion de RabbitMQ.
+Dialogue: 0,0:01:20.00,0:01:24.52,Sub,,0,0,0,,El docker-compose levanta tres nodos Zookeeper y tres brokers. Zookeeper mantiene el quórum:
+Dialogue: 0,0:01:24.57,0:01:29.09,Sub,,0,0,0,,elige el líder de cada partición y guarda los metadatos del clúster; con
+Dialogue: 0,0:01:29.14,0:01:33.66,Sub,,0,0,0,,tres nodos tolera la caída de uno. Cada broker expone dos listeners: uno
+Dialogue: 0,0:01:33.71,0:01:38.24,Sub,,0,0,0,,interno, que es el que usan los brokers entre sí y los microservicios
+Dialogue: 0,0:01:38.29,0:01:42.81,Sub,,0,0,0,,dentro de la red Docker, y uno externo para que puedas conectarte desde
+Dialogue: 0,0:01:42.86,0:01:47.38,Sub,,0,0,0,,tu máquina. Kafka-UI se conecta por la red interna y entrega la administración
+Dialogue: 0,0:01:47.43,0:01:51.95,Sub,,0,0,0,,visual en el puerto 8085.
+Dialogue: 0,0:01:52.00,0:01:56.52,Sub,,0,0,0,,La tolerancia a fallos se apoya en cuatro decisiones. Zookeeper con tres nodos
+Dialogue: 0,0:01:56.57,0:02:01.09,Sub,,0,0,0,,mantiene el quórum si cae uno. Cada partición tiene tres réplicas en brokers
+Dialogue: 0,0:02:01.14,0:02:05.66,Sub,,0,0,0,,distintos, así que siempre hay copia. Con min.insync.replicas en dos y acks en
+Dialogue: 0,0:02:05.71,0:02:10.24,Sub,,0,0,0,,all, una escritura solo se confirma cuando al menos dos réplicas la tienen,
+Dialogue: 0,0:02:10.29,0:02:14.81,Sub,,0,0,0,,de modo que no se pierden datos ya confirmados. Y si el líder
+Dialogue: 0,0:02:14.86,0:02:19.38,Sub,,0,0,0,,cae, un seguidor del ISR toma el liderazgo en segundos. En RabbitMQ replicamos
+Dialogue: 0,0:02:19.43,0:02:23.95,Sub,,0,0,0,,las colas con la política ha-all en los dos nodos.
+Dialogue: 0,0:02:24.00,0:02:28.95,Sub,,0,0,0,,Usamos dos tópicos porque representan dos momentos distintos del negocio. pedidos-creados es el
+Dialogue: 0,0:02:29.00,0:02:33.95,Sub,,0,0,0,,evento de dominio: se creó un pedido, y lo consumen inventario y auditoría
+Dialogue: 0,0:02:34.00,0:02:38.95,Sub,,0,0,0,,con grupos independientes. pedidos-estado registra los cambios de estado y lo consume notificaciones.
+Dialogue: 0,0:02:39.00,0:02:43.95,Sub,,0,0,0,,Separarlos permite escalar y configurar retención de forma independiente: si mañana notificaciones necesita
+Dialogue: 0,0:02:44.00,0:02:48.95,Sub,,0,0,0,,más historial, se ajusta solo ese tópico sin tocar el de creación, y
+Dialogue: 0,0:02:49.00,0:02:53.95,Sub,,0,0,0,,un consumidor lento de notificaciones no frena la reserva de stock.
+Dialogue: 0,0:02:54.00,0:02:58.52,Sub,,0,0,0,,Tres particiones porque queremos tres consumidores trabajando en paralelo por grupo, y porque
+Dialogue: 0,0:02:58.57,0:03:03.09,Sub,,0,0,0,,la clave del mensaje es el identificador del pedido: así todos los eventos
+Dialogue: 0,0:03:03.14,0:03:07.66,Sub,,0,0,0,,de un mismo pedido caen en la misma partición y conservan el orden.
+Dialogue: 0,0:03:07.71,0:03:12.24,Sub,,0,0,0,,Tres réplicas porque con tres brokers cada partición tiene una copia por nodo,
+Dialogue: 0,0:03:12.29,0:03:16.81,Sub,,0,0,0,,y el clúster tolera la caída de cualquiera de ellos. Con min.insync.replicas en
+Dialogue: 0,0:03:16.86,0:03:21.38,Sub,,0,0,0,,dos mantenemos consistencia sin quedarnos sin servicio. Y si el volumen crece, agregamos
+Dialogue: 0,0:03:21.43,0:03:25.95,Sub,,0,0,0,,particiones en caliente.
+Dialogue: 0,0:03:26.00,0:03:30.20,Sub,,0,0,0,,El evento tiene siete campos y cada uno tiene una razón. El pedidoId
+Dialogue: 0,0:03:30.25,0:03:34.45,Sub,,0,0,0,,es la clave del mensaje, lo que garantiza el orden por pedido y
+Dialogue: 0,0:03:34.50,0:03:38.70,Sub,,0,0,0,,permite deduplicar. Cliente, producto y cantidad son los datos mínimos para que inventario
+Dialogue: 0,0:03:38.75,0:03:42.95,Sub,,0,0,0,,y notificaciones trabajen sin volver a consultar la API. El estado permite filtrar
+Dialogue: 0,0:03:43.00,0:03:47.20,Sub,,0,0,0,,sin abrir el payload. El timestamp es del dominio, no del broker, así
+Dialogue: 0,0:03:47.25,0:03:51.45,Sub,,0,0,0,,podemos medir la latencia real de punta a punta. El correlationId permite seguir
+Dialogue: 0,0:03:51.50,0:03:55.70,Sub,,0,0,0,,el mismo pedido entre Kafka, RabbitMQ y los logs. Y la versión permite
+Dialogue: 0,0:03:55.75,0:03:59.95,Sub,,0,0,0,,evolucionar el esquema sin romper a los consumidores antiguos.
+Dialogue: 0,0:04:00.00,0:04:04.52,Sub,,0,0,0,,El flujo completo: el frontend hace un POST y el servicio valida el
+Dialogue: 0,0:04:04.57,0:04:09.09,Sub,,0,0,0,,DTO con Bean Validation y responde 202 Accepted, es decir, aceptado para procesamiento
+Dialogue: 0,0:04:09.14,0:04:13.66,Sub,,0,0,0,,asíncrono. Publica en pedidos-creados usando el pedidoId como clave. El grupo de inventario
+Dialogue: 0,0:04:13.71,0:04:18.24,Sub,,0,0,0,,consume, reserva stock y publica un evento de cambio de estado en pedidos-estado.
+Dialogue: 0,0:04:18.29,0:04:22.81,Sub,,0,0,0,,El grupo de notificaciones lo consume y avisa al cliente. El panel Angular
+Dialogue: 0,0:04:22.86,0:04:27.38,Sub,,0,0,0,,refresca cada tres segundos y muestra el pedido ya en estado RESERVADO. En
+Dialogue: 0,0:04:27.43,0:04:31.95,Sub,,0,0,0,,paralelo, el grupo de auditoría registra todo sin interferir.
+Dialogue: 0,0:04:32.00,0:04:36.95,Sub,,0,0,0,,Aquí se ve el comportamiento reactivo. El usuario crea un pedido y el
+Dialogue: 0,0:04:37.00,0:04:41.95,Sub,,0,0,0,,panel lo muestra como PENDIENTE; sin que nadie recargue nada, el consumidor de
+Dialogue: 0,0:04:42.00,0:04:46.95,Sub,,0,0,0,,inventario lo procesa y el pedido aparece como RESERVADO. El panel refresca cada
+Dialogue: 0,0:04:47.00,0:04:51.95,Sub,,0,0,0,,tres segundos y los contadores se calculan sobre el estado real que devuelve
+Dialogue: 0,0:04:52.00,0:04:56.95,Sub,,0,0,0,,el backend. La latencia de punta a punta que medimos es menor a
+Dialogue: 0,0:04:57.00,0:05:01.95,Sub,,0,0,0,,un segundo.
+Dialogue: 0,0:05:02.00,0:05:06.52,Sub,,0,0,0,,Esta es la vista de administración. Se ven los cuatro tópicos con tres
+Dialogue: 0,0:05:06.57,0:05:11.09,Sub,,0,0,0,,particiones cada uno, las réplicas 1, 2 y 3 y el ISR completo
+Dialogue: 0,0:05:11.14,0:05:15.66,Sub,,0,0,0,,en 3 de 3. Los líderes están distribuidos entre los tres brokers, lo
+Dialogue: 0,0:05:15.71,0:05:20.24,Sub,,0,0,0,,que confirma que el balanceo es real. La retención y el min.insync.replicas se
+Dialogue: 0,0:05:20.29,0:05:24.81,Sub,,0,0,0,,ven y se pueden cambiar en caliente. Abajo, los tres consumer groups aparecen
+Dialogue: 0,0:05:24.86,0:05:29.38,Sub,,0,0,0,,estables con tres miembros cada uno. La misma información está disponible en Kafka-UI,
+Dialogue: 0,0:05:29.43,0:05:33.95,Sub,,0,0,0,,en el puerto 8085.
+Dialogue: 0,0:05:34.00,0:05:39.95,Sub,,0,0,0,,Toda la administración pasa por un microservicio propio que usa el AdminClient de
+Dialogue: 0,0:05:40.00,0:05:45.95,Sub,,0,0,0,,Kafka. Permite listar y describir, crear tópicos, agregar particiones, leer y modificar configuraciones
+Dialogue: 0,0:05:46.00,0:05:51.95,Sub,,0,0,0,,en caliente, eliminar tópicos y calcular el lag de cualquier grupo. No dependemos
+Dialogue: 0,0:05:52.00,0:05:57.95,Sub,,0,0,0,,de la consola: cualquier operación queda detrás de un endpoint REST, lo que
+Dialogue: 0,0:05:58.00,0:06:03.95,Sub,,0,0,0,,la hace reproducible y automatizable.
+Dialogue: 0,0:06:04.00,0:06:09.28,Sub,,0,0,0,,Los consumer groups son la pieza que permite escalar horizontalmente. Cada grupo tiene
+Dialogue: 0,0:06:09.33,0:06:14.62,Sub,,0,0,0,,tres miembros y el tópico tres particiones, así que cada miembro procesa exactamente
+Dialogue: 0,0:06:14.67,0:06:19.95,Sub,,0,0,0,,una partición. Auditoría usa un grupo distinto sobre el mismo tópico, lo que
+Dialogue: 0,0:06:20.00,0:06:25.28,Sub,,0,0,0,,produce fan-out: ambos reciben todos los eventos. Si una instancia muere, el coordinador
+Dialogue: 0,0:06:25.33,0:06:30.62,Sub,,0,0,0,,reasigna sus particiones a las sobrevivientes. Usamos confirmación por registro y auto-commit desactivado
+Dialogue: 0,0:06:30.67,0:06:35.95,Sub,,0,0,0,,para no perder offsets ya confirmados.
+Dialogue: 0,0:06:36.00,0:06:41.28,Sub,,0,0,0,,Para supervisar usamos tres métricas. Los offsets committed contra el log-end por partición,
+Dialogue: 0,0:06:41.33,0:06:46.62,Sub,,0,0,0,,que dan el lag. La distribución del consumo entre particiones. Y el estado
+Dialogue: 0,0:06:46.67,0:06:51.95,Sub,,0,0,0,,de los miembros del grupo. Un lag cero sostenido significa que los consumidores
+Dialogue: 0,0:06:52.00,0:06:57.28,Sub,,0,0,0,,están al día. Un lag que crece de forma sostenida indica que los
+Dialogue: 0,0:06:57.33,0:07:02.62,Sub,,0,0,0,,consumidores son más lentos que los productores: hay que escalar o revisar el
+Dialogue: 0,0:07:02.67,0:07:07.95,Sub,,0,0,0,,procesamiento. Y una distribución muy despareja suele delatar una clave mal elegida.
+Dialogue: 0,0:07:08.00,0:07:12.24,Sub,,0,0,0,,El manejo de errores tiene tres capas. Primero, validación en el borde: un
+Dialogue: 0,0:07:12.29,0:07:16.52,Sub,,0,0,0,,payload inválido se rechaza con 400 y nunca llega al tópico. Segundo, validación
+Dialogue: 0,0:07:16.57,0:07:20.81,Sub,,0,0,0,,en el consumidor: si el producto es inválido se lanza una excepción no
+Dialogue: 0,0:07:20.86,0:07:25.09,Sub,,0,0,0,,reintentable. Tercero, reintentos con backoff fijo de dos intentos cada un segundo y,
+Dialogue: 0,0:07:25.14,0:07:29.38,Sub,,0,0,0,,si se agotan, el mensaje se publica en el tópico de mensajes muertos.
+Dialogue: 0,0:07:29.43,0:07:33.66,Sub,,0,0,0,,En RabbitMQ el equivalente es la DLQ por cola. Todo queda registrado en
+Dialogue: 0,0:07:33.71,0:07:37.95,Sub,,0,0,0,,el log con el correlationId.
+Dialogue: 0,0:07:38.00,0:07:43.28,Sub,,0,0,0,,RabbitMQ cumple otro rol. Tenemos dos nodos unidos en clúster con la política
+Dialogue: 0,0:07:43.33,0:07:48.62,Sub,,0,0,0,,ha-all, tres colas de negocio y tres colas de mensajes muertos, cada una
+Dialogue: 0,0:07:48.67,0:07:53.95,Sub,,0,0,0,,con su dead-letter-exchange. Usamos un exchange direct para ruteo exacto y un exchange
+Dialogue: 0,0:07:54.00,0:07:59.28,Sub,,0,0,0,,topic para patrones. En la imagen se ve pedidos.dlq con dos mensajes: son
+Dialogue: 0,0:07:59.33,0:08:04.62,Sub,,0,0,0,,los pedidos que el consumidor rechazó, preservados para análisis en lugar de perderse.
+Dialogue: 0,0:08:04.67,0:08:09.95,Sub,,0,0,0,,Kafka y Rabbit conviven sin interferirse.
+Dialogue: 0,0:08:10.00,0:08:14.24,Sub,,0,0,0,,En seguridad, el usuario se autentica contra el IDaaS del tenant, que emite
+Dialogue: 0,0:08:14.29,0:08:18.52,Sub,,0,0,0,,un JWT con OAuth 2.0 y OpenID Connect. Ese token trae el sujeto,
+Dialogue: 0,0:08:18.57,0:08:22.81,Sub,,0,0,0,,los roles, el emisor y la expiración. El frontend lo adjunta en cada
+Dialogue: 0,0:08:22.86,0:08:27.09,Sub,,0,0,0,,llamada, el API Manager valida la firma y la vigencia, y el backend
+Dialogue: 0,0:08:27.14,0:08:31.38,Sub,,0,0,0,,vuelve a validarlo con un filtro propio. Si el token falta o está
+Dialogue: 0,0:08:31.43,0:08:35.66,Sub,,0,0,0,,vencido, la respuesta es 401; si es válido, la petición pasa y los
+Dialogue: 0,0:08:35.71,0:08:39.95,Sub,,0,0,0,,roles quedan disponibles para autorizar.
+Dialogue: 0,0:08:40.00,0:08:44.52,Sub,,0,0,0,,Cada caso de uso se traduce en una decisión concreta. Para reserva de
+Dialogue: 0,0:08:44.57,0:08:49.09,Sub,,0,0,0,,stock, tres particiones y un grupo de tres, que da paralelismo sin perder
+Dialogue: 0,0:08:49.14,0:08:53.66,Sub,,0,0,0,,el orden por pedido. Para auditoría, un grupo independiente y siete días de
+Dialogue: 0,0:08:53.71,0:08:58.24,Sub,,0,0,0,,retención, lo que permite reprocesar el histórico sin afectar el negocio. Para notificaciones,
+Dialogue: 0,0:08:58.29,0:09:02.81,Sub,,0,0,0,,un tópico separado con retención más corta, que se puede purgar sin perder
+Dialogue: 0,0:09:02.86,0:09:07.38,Sub,,0,0,0,,auditoría. Para incidentes, la DLT con catorce días. Y para picos de demanda,
+Dialogue: 0,0:09:07.43,0:09:11.95,Sub,,0,0,0,,compresión y batching.
+Dialogue: 0,0:09:12.00,0:09:17.15,Sub,,0,0,0,,Para cerrar: la arquitectura es reproducible con un solo docker-compose, el diseño de
+Dialogue: 0,0:09:17.20,0:09:22.35,Sub,,0,0,0,,tópicos está justificado con números, el flujo completo está verificado de punta a
+Dialogue: 0,0:09:22.40,0:09:27.55,Sub,,0,0,0,,punta, y los errores se aíslan en DLT y DLQ sin detener el
+Dialogue: 0,0:09:27.60,0:09:32.75,Sub,,0,0,0,,procesamiento. Todo el código está en el repositorio. Muchas gracias, quedamos atentos a
+Dialogue: 0,0:09:32.80,0:09:37.95,Sub,,0,0,0,,sus preguntas.

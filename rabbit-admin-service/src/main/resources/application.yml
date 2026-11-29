@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: rabbit-admin-service
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASS:guest}
+    virtual-host: /
+
+app:
+  rabbit:
+    management-url: ${RABBIT_MGMT_URL:http://localhost:15672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASS:guest}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.minipedidos: INFO

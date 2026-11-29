@@ -1,0 +1,21 @@
+# ---------- Build ----------
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /src
+COPY pom.xml .
+COPY common/pom.xml common/pom.xml
+COPY rabbit-admin-service/pom.xml rabbit-admin-service/pom.xml
+COPY kafka-admin-service/pom.xml kafka-admin-service/pom.xml
+COPY rabbit-admin-service/pom.xml rabbit-admin-service/pom.xml
+RUN mvn -q -B -pl rabbit-admin-service -am dependency:go-offline || true
+COPY common/src common/src
+COPY rabbit-admin-service/src rabbit-admin-service/src
+RUN mvn -q -B -pl rabbit-admin-service -am package -DskipTests
+
+# ---------- Runtime ----------
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+RUN addgroup -S app && adduser -S app -G app
+COPY --from=build /src/rabbit-admin-service/target/rabbit-admin-service-*.jar app.jar
+USER app
+EXPOSE 8082
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=75","-jar","/app/app.jar"]

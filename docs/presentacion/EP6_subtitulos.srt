@@ -1,0 +1,475 @@
+1
+00:00:00,000 --> 00:00:05,150
+Buenos días. Somos el equipo de MiniPedidos y vamos a presentar cómo integramos
+
+2
+00:00:05,200 --> 00:00:10,350
+Apache Kafka y RabbitMQ en una arquitectura cloud native para procesar pedidos en
+
+3
+00:00:10,400 --> 00:00:15,550
+tiempo real. En ocho minutos mostraremos la arquitectura, la justificación del diseño de
+
+4
+00:00:15,600 --> 00:00:20,750
+tópicos, el flujo completo de eventos, la administración y supervisión de la plataforma,
+
+5
+00:00:20,800 --> 00:00:25,950
+y una demostración en vivo.
+
+6
+00:00:26,000 --> 00:00:31,950
+La presentación sigue un hilo conductor de cinco bloques: primero la arquitectura, luego
+
+7
+00:00:32,000 --> 00:00:37,950
+el diseño de tópicos, después el diseño de eventos y el flujo completo,
+
+8
+00:00:38,000 --> 00:00:43,950
+a continuación la operación y supervisión de la plataforma, y cerramos con la
+
+9
+00:00:44,000 --> 00:00:49,950
+demostración en vivo del sistema funcionando.
+
+10
+00:00:50,000 --> 00:00:54,950
+La arquitectura tiene cinco capas. El frontend Angular se autentica contra el IDaaS
+
+11
+00:00:55,000 --> 00:00:59,950
+y obtiene un JWT. Todas las llamadas pasan por el API Manager, que
+
+12
+00:01:00,000 --> 00:01:04,950
+valida el token antes de enrutar. El microservicio de pedidos publica el mismo
+
+13
+00:01:05,000 --> 00:01:09,950
+evento por dos canales: Kafka para streaming y analitica, y RabbitMQ para el
+
+14
+00:01:10,000 --> 00:01:14,950
+procesamiento de tareas. La capa de observabilidad la forman Kafka-UI, el panel de
+
+15
+00:01:15,000 --> 00:01:19,950
+administracion y la API de gestion de RabbitMQ.
+
+16
+00:01:20,000 --> 00:01:24,521
+El docker-compose levanta tres nodos Zookeeper y tres brokers. Zookeeper mantiene el quórum:
+
+17
+00:01:24,571 --> 00:01:29,093
+elige el líder de cada partición y guarda los metadatos del clúster; con
+
+18
+00:01:29,143 --> 00:01:33,664
+tres nodos tolera la caída de uno. Cada broker expone dos listeners: uno
+
+19
+00:01:33,714 --> 00:01:38,236
+interno, que es el que usan los brokers entre sí y los microservicios
+
+20
+00:01:38,286 --> 00:01:42,807
+dentro de la red Docker, y uno externo para que puedas conectarte desde
+
+21
+00:01:42,857 --> 00:01:47,379
+tu máquina. Kafka-UI se conecta por la red interna y entrega la administración
+
+22
+00:01:47,429 --> 00:01:51,950
+visual en el puerto 8085.
+
+23
+00:01:52,000 --> 00:01:56,521
+La tolerancia a fallos se apoya en cuatro decisiones. Zookeeper con tres nodos
+
+24
+00:01:56,571 --> 00:02:01,093
+mantiene el quórum si cae uno. Cada partición tiene tres réplicas en brokers
+
+25
+00:02:01,143 --> 00:02:05,664
+distintos, así que siempre hay copia. Con min.insync.replicas en dos y acks en
+
+26
+00:02:05,714 --> 00:02:10,236
+all, una escritura solo se confirma cuando al menos dos réplicas la tienen,
+
+27
+00:02:10,286 --> 00:02:14,807
+de modo que no se pierden datos ya confirmados. Y si el líder
+
+28
+00:02:14,857 --> 00:02:19,379
+cae, un seguidor del ISR toma el liderazgo en segundos. En RabbitMQ replicamos
+
+29
+00:02:19,429 --> 00:02:23,950
+las colas con la política ha-all en los dos nodos.
+
+30
+00:02:24,000 --> 00:02:28,950
+Usamos dos tópicos porque representan dos momentos distintos del negocio. pedidos-creados es el
+
+31
+00:02:29,000 --> 00:02:33,950
+evento de dominio: se creó un pedido, y lo consumen inventario y auditoría
+
+32
+00:02:34,000 --> 00:02:38,950
+con grupos independientes. pedidos-estado registra los cambios de estado y lo consume notificaciones.
+
+33
+00:02:39,000 --> 00:02:43,950
+Separarlos permite escalar y configurar retención de forma independiente: si mañana notificaciones necesita
+
+34
+00:02:44,000 --> 00:02:48,950
+más historial, se ajusta solo ese tópico sin tocar el de creación, y
+
+35
+00:02:49,000 --> 00:02:53,950
+un consumidor lento de notificaciones no frena la reserva de stock.
+
+36
+00:02:54,000 --> 00:02:58,521
+Tres particiones porque queremos tres consumidores trabajando en paralelo por grupo, y porque
+
+37
+00:02:58,571 --> 00:03:03,093
+la clave del mensaje es el identificador del pedido: así todos los eventos
+
+38
+00:03:03,143 --> 00:03:07,664
+de un mismo pedido caen en la misma partición y conservan el orden.
+
+39
+00:03:07,714 --> 00:03:12,236
+Tres réplicas porque con tres brokers cada partición tiene una copia por nodo,
+
+40
+00:03:12,286 --> 00:03:16,807
+y el clúster tolera la caída de cualquiera de ellos. Con min.insync.replicas en
+
+41
+00:03:16,857 --> 00:03:21,379
+dos mantenemos consistencia sin quedarnos sin servicio. Y si el volumen crece, agregamos
+
+42
+00:03:21,429 --> 00:03:25,950
+particiones en caliente.
+
+43
+00:03:26,000 --> 00:03:30,200
+El evento tiene siete campos y cada uno tiene una razón. El pedidoId
+
+44
+00:03:30,250 --> 00:03:34,450
+es la clave del mensaje, lo que garantiza el orden por pedido y
+
+45
+00:03:34,500 --> 00:03:38,700
+permite deduplicar. Cliente, producto y cantidad son los datos mínimos para que inventario
+
+46
+00:03:38,750 --> 00:03:42,950
+y notificaciones trabajen sin volver a consultar la API. El estado permite filtrar
+
+47
+00:03:43,000 --> 00:03:47,200
+sin abrir el payload. El timestamp es del dominio, no del broker, así
+
+48
+00:03:47,250 --> 00:03:51,450
+podemos medir la latencia real de punta a punta. El correlationId permite seguir
+
+49
+00:03:51,500 --> 00:03:55,700
+el mismo pedido entre Kafka, RabbitMQ y los logs. Y la versión permite
+
+50
+00:03:55,750 --> 00:03:59,950
+evolucionar el esquema sin romper a los consumidores antiguos.
+
+51
+00:04:00,000 --> 00:04:04,521
+El flujo completo: el frontend hace un POST y el servicio valida el
+
+52
+00:04:04,571 --> 00:04:09,093
+DTO con Bean Validation y responde 202 Accepted, es decir, aceptado para procesamiento
+
+53
+00:04:09,143 --> 00:04:13,664
+asíncrono. Publica en pedidos-creados usando el pedidoId como clave. El grupo de inventario
+
+54
+00:04:13,714 --> 00:04:18,236
+consume, reserva stock y publica un evento de cambio de estado en pedidos-estado.
+
+55
+00:04:18,286 --> 00:04:22,807
+El grupo de notificaciones lo consume y avisa al cliente. El panel Angular
+
+56
+00:04:22,857 --> 00:04:27,379
+refresca cada tres segundos y muestra el pedido ya en estado RESERVADO. En
+
+57
+00:04:27,429 --> 00:04:31,950
+paralelo, el grupo de auditoría registra todo sin interferir.
+
+58
+00:04:32,000 --> 00:04:36,950
+Aquí se ve el comportamiento reactivo. El usuario crea un pedido y el
+
+59
+00:04:37,000 --> 00:04:41,950
+panel lo muestra como PENDIENTE; sin que nadie recargue nada, el consumidor de
+
+60
+00:04:42,000 --> 00:04:46,950
+inventario lo procesa y el pedido aparece como RESERVADO. El panel refresca cada
+
+61
+00:04:47,000 --> 00:04:51,950
+tres segundos y los contadores se calculan sobre el estado real que devuelve
+
+62
+00:04:52,000 --> 00:04:56,950
+el backend. La latencia de punta a punta que medimos es menor a
+
+63
+00:04:57,000 --> 00:05:01,950
+un segundo.
+
+64
+00:05:02,000 --> 00:05:06,521
+Esta es la vista de administración. Se ven los cuatro tópicos con tres
+
+65
+00:05:06,571 --> 00:05:11,093
+particiones cada uno, las réplicas 1, 2 y 3 y el ISR completo
+
+66
+00:05:11,143 --> 00:05:15,664
+en 3 de 3. Los líderes están distribuidos entre los tres brokers, lo
+
+67
+00:05:15,714 --> 00:05:20,236
+que confirma que el balanceo es real. La retención y el min.insync.replicas se
+
+68
+00:05:20,286 --> 00:05:24,807
+ven y se pueden cambiar en caliente. Abajo, los tres consumer groups aparecen
+
+69
+00:05:24,857 --> 00:05:29,379
+estables con tres miembros cada uno. La misma información está disponible en Kafka-UI,
+
+70
+00:05:29,429 --> 00:05:33,950
+en el puerto 8085.
+
+71
+00:05:34,000 --> 00:05:39,950
+Toda la administración pasa por un microservicio propio que usa el AdminClient de
+
+72
+00:05:40,000 --> 00:05:45,950
+Kafka. Permite listar y describir, crear tópicos, agregar particiones, leer y modificar configuraciones
+
+73
+00:05:46,000 --> 00:05:51,950
+en caliente, eliminar tópicos y calcular el lag de cualquier grupo. No dependemos
+
+74
+00:05:52,000 --> 00:05:57,950
+de la consola: cualquier operación queda detrás de un endpoint REST, lo que
+
+75
+00:05:58,000 --> 00:06:03,950
+la hace reproducible y automatizable.
+
+76
+00:06:04,000 --> 00:06:09,283
+Los consumer groups son la pieza que permite escalar horizontalmente. Cada grupo tiene
+
+77
+00:06:09,333 --> 00:06:14,617
+tres miembros y el tópico tres particiones, así que cada miembro procesa exactamente
+
+78
+00:06:14,667 --> 00:06:19,950
+una partición. Auditoría usa un grupo distinto sobre el mismo tópico, lo que
+
+79
+00:06:20,000 --> 00:06:25,283
+produce fan-out: ambos reciben todos los eventos. Si una instancia muere, el coordinador
+
+80
+00:06:25,333 --> 00:06:30,617
+reasigna sus particiones a las sobrevivientes. Usamos confirmación por registro y auto-commit desactivado
+
+81
+00:06:30,667 --> 00:06:35,950
+para no perder offsets ya confirmados.
+
+82
+00:06:36,000 --> 00:06:41,283
+Para supervisar usamos tres métricas. Los offsets committed contra el log-end por partición,
+
+83
+00:06:41,333 --> 00:06:46,617
+que dan el lag. La distribución del consumo entre particiones. Y el estado
+
+84
+00:06:46,667 --> 00:06:51,950
+de los miembros del grupo. Un lag cero sostenido significa que los consumidores
+
+85
+00:06:52,000 --> 00:06:57,283
+están al día. Un lag que crece de forma sostenida indica que los
+
+86
+00:06:57,333 --> 00:07:02,617
+consumidores son más lentos que los productores: hay que escalar o revisar el
+
+87
+00:07:02,667 --> 00:07:07,950
+procesamiento. Y una distribución muy despareja suele delatar una clave mal elegida.
+
+88
+00:07:08,000 --> 00:07:12,236
+El manejo de errores tiene tres capas. Primero, validación en el borde: un
+
+89
+00:07:12,286 --> 00:07:16,521
+payload inválido se rechaza con 400 y nunca llega al tópico. Segundo, validación
+
+90
+00:07:16,571 --> 00:07:20,807
+en el consumidor: si el producto es inválido se lanza una excepción no
+
+91
+00:07:20,857 --> 00:07:25,093
+reintentable. Tercero, reintentos con backoff fijo de dos intentos cada un segundo y,
+
+92
+00:07:25,143 --> 00:07:29,379
+si se agotan, el mensaje se publica en el tópico de mensajes muertos.
+
+93
+00:07:29,429 --> 00:07:33,664
+En RabbitMQ el equivalente es la DLQ por cola. Todo queda registrado en
+
+94
+00:07:33,714 --> 00:07:37,950
+el log con el correlationId.
+
+95
+00:07:38,000 --> 00:07:43,283
+RabbitMQ cumple otro rol. Tenemos dos nodos unidos en clúster con la política
+
+96
+00:07:43,333 --> 00:07:48,617
+ha-all, tres colas de negocio y tres colas de mensajes muertos, cada una
+
+97
+00:07:48,667 --> 00:07:53,950
+con su dead-letter-exchange. Usamos un exchange direct para ruteo exacto y un exchange
+
+98
+00:07:54,000 --> 00:07:59,283
+topic para patrones. En la imagen se ve pedidos.dlq con dos mensajes: son
+
+99
+00:07:59,333 --> 00:08:04,617
+los pedidos que el consumidor rechazó, preservados para análisis en lugar de perderse.
+
+100
+00:08:04,667 --> 00:08:09,950
+Kafka y Rabbit conviven sin interferirse.
+
+101
+00:08:10,000 --> 00:08:14,236
+En seguridad, el usuario se autentica contra el IDaaS del tenant, que emite
+
+102
+00:08:14,286 --> 00:08:18,521
+un JWT con OAuth 2.0 y OpenID Connect. Ese token trae el sujeto,
+
+103
+00:08:18,571 --> 00:08:22,807
+los roles, el emisor y la expiración. El frontend lo adjunta en cada
+
+104
+00:08:22,857 --> 00:08:27,093
+llamada, el API Manager valida la firma y la vigencia, y el backend
+
+105
+00:08:27,143 --> 00:08:31,379
+vuelve a validarlo con un filtro propio. Si el token falta o está
+
+106
+00:08:31,429 --> 00:08:35,664
+vencido, la respuesta es 401; si es válido, la petición pasa y los
+
+107
+00:08:35,714 --> 00:08:39,950
+roles quedan disponibles para autorizar.
+
+108
+00:08:40,000 --> 00:08:44,521
+Cada caso de uso se traduce en una decisión concreta. Para reserva de
+
+109
+00:08:44,571 --> 00:08:49,093
+stock, tres particiones y un grupo de tres, que da paralelismo sin perder
+
+110
+00:08:49,143 --> 00:08:53,664
+el orden por pedido. Para auditoría, un grupo independiente y siete días de
+
+111
+00:08:53,714 --> 00:08:58,236
+retención, lo que permite reprocesar el histórico sin afectar el negocio. Para notificaciones,
+
+112
+00:08:58,286 --> 00:09:02,807
+un tópico separado con retención más corta, que se puede purgar sin perder
+
+113
+00:09:02,857 --> 00:09:07,379
+auditoría. Para incidentes, la DLT con catorce días. Y para picos de demanda,
+
+114
+00:09:07,429 --> 00:09:11,950
+compresión y batching.
+
+115
+00:09:12,000 --> 00:09:17,150
+Para cerrar: la arquitectura es reproducible con un solo docker-compose, el diseño de
+
+116
+00:09:17,200 --> 00:09:22,350
+tópicos está justificado con números, el flujo completo está verificado de punta a
+
+117
+00:09:22,400 --> 00:09:27,550
+punta, y los errores se aíslan en DLT y DLQ sin detener el
+
+118
+00:09:27,600 --> 00:09:32,750
+procesamiento. Todo el código está en el repositorio. Muchas gracias, quedamos atentos a
+
+119
+00:09:32,800 --> 00:09:37,950
+sus preguntas.
