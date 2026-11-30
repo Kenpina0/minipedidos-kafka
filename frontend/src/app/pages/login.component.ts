@@ -44,7 +44,7 @@ import { AuthService } from '../core/auth.service';
         <ul>
           <li><span class="dot k"></span> <strong>Kafka</strong> — 3 brokers + 3 Zookeeper, 2 tópicos × 3 particiones × 3 réplicas</li>
           <li><span class="dot r"></span> <strong>RabbitMQ</strong> — clúster de 2 nodos, 3 colas con DLQ, exchanges direct y topic</li>
-          <li><span class="dot j"></span> <strong>Spring Boot</strong> — pedidos-service, kafka-admin-service, rabbit-admin-service</li>
+          <li><span class="dot j"></span> <strong>Spring Boot</strong> — pedidos-service (JPA/PostgreSQL), kafka-admin-service, rabbit-admin-service</li>
           <li><span class="dot a"></span> <strong>Angular</strong> — este panel, protegido con JWT</li>
         </ul>
       </div>

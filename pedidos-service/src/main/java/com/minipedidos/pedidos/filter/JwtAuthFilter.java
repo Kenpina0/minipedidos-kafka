@@ -67,8 +67,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = header.substring(7).trim();
         try {
             Claims claims = jwtService.validar(token);
-            request.setAttribute("usuario", claims.getSubject());
-            request.setAttribute("roles", claims.get("roles"));
+            request.setAttribute("usuario", jwtService.usuario(claims));
+            request.setAttribute("roles", jwtService.roles(claims));
             filterChain.doFilter(request, response);
         } catch (Exception ex) {
             log.warn("JWT rechazado: {}", ex.getMessage());

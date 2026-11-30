@@ -1,0 +1,76 @@
+{
+  "realm": "minipedidos",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 3600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      { "name": "USER", "description": "Usuario estandar de MiniPedidos" },
+      { "name": "ADMIN", "description": "Administrador de topicos y colas" }
+    ]
+  },
+  "users": [
+    {
+      "username": "estudiante",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Estudiante",
+      "lastName": "DSY1107",
+      "email": "estudiante@minipedidos.local",
+      "credentials": [
+        { "type": "password", "value": "minipedidos", "temporary": false }
+      ],
+      "realmRoles": ["USER", "ADMIN"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "minipedidos-frontend",
+      "name": "MiniPedidos Frontend",
+      "description": "SPA Angular que obtiene el JWT desde Keycloak",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "http://localhost:8088/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "http://localhost:8088",
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ]
+}
