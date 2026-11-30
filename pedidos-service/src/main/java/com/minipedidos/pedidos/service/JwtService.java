@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -38,6 +39,7 @@ public class JwtService {
     private final long expirationSeconds;
     private final NimbusJwtDecoder rsDecoder;
 
+    @Autowired
     public JwtService(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-seconds}") long expirationSeconds,
@@ -80,6 +82,8 @@ public class JwtService {
         if (rsDecoder != null && esRs256(token)) {
             Jwt jwt = rsDecoder.decode(token);
             Map<String, Object> claims = new HashMap<>(jwt.getClaims());
+            // Nimbus entrega exp/iat/nbf como java.time.Instant; jjwt exige Date/Number.
+            claims.replaceAll((k, v) -> v instanceof Instant i ? Date.from(i) : v);
             return Jwts.claims().add(claims).build();
         }
         return Jwts.parser()

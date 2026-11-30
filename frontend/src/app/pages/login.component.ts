@@ -35,7 +35,7 @@ import { AuthService } from '../core/auth.service';
 
         <div class="hint">
           <strong>Credenciales de demo:</strong> estudiante / minipedidos<br>
-          <span class="small">El backend emite un JWT HS256 (sub, roles, iss, iat, exp) que se adjunta a cada llamada.</span>
+          <span class="small">Keycloak 25 emite un JWT RS256 (sub, roles, iss, iat, exp) validado contra JWKS y adjunto a cada llamada.</span>
         </div>
       </div>
 

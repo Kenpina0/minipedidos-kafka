@@ -5,6 +5,31 @@ spring:
   application:
     name: pedidos-service
 
+  # ===================== BASE DE DATOS (PostgreSQL) =====================
+  # Todos los valores son configurables por variables de entorno para poder
+  # apuntar a PostgreSQL local, a un contenedor o a Amazon RDS en la nube.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/minipedidos}
+    username: ${DB_USER:minipedidos}
+    password: ${DB_PASSWORD:minipedidos}
+    driver-class-name: ${DB_DRIVER:org.postgresql.Driver}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 30000
+      pool-name: minipedidos-pool
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: ${JPA_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+    show-sql: ${JPA_SHOW_SQL:false}
+
   # ===================== APACHE KAFKA =====================
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}

@@ -8,7 +8,9 @@
  */
 export const IDAAS = {
   enabled: true,
-  tokenUrl: 'http://localhost:8088/realms/minipedidos/protocol/openid-connect/token',
+  // Ruta relativa: nginx publica Keycloak bajo /kc/ en el mismo origen que la SPA,
+  // evitando CORS y dependencias de localhost:8088 en el navegador del usuario.
+  tokenUrl: '/kc/realms/minipedidos/protocol/openid-connect/token',
   clientId: 'minipedidos-frontend',
   // Endpoint de emision HS256 de respaldo cuando Keycloak no esta disponible.
   demoTokenUrl: '/api/auth/token'
