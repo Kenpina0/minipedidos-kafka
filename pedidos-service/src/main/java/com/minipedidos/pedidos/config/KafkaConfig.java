@@ -110,6 +110,33 @@ public class KafkaConfig {
     }
 
     // ------------------------------------------------------------------
+    // CONSUMIDOR: Dead Letter Topics (pedidos-creados.DLT / pedidos-estado.DLT)
+    // Lee el payload como String para poder registrarlo en logs aunque el
+    // mensaje original no sea deserializable contra el DTO.
+    // ------------------------------------------------------------------
+    @Bean
+    public ConsumerFactory<String, String> dltConsumerFactory() {
+        Map<String, Object> props = new HashMap<>();
+        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        return new DefaultKafkaConsumerFactory<>(props);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String>
+    dltKafkaListenerContainerFactory(ConsumerFactory<String, String> dltConsumerFactory) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(dltConsumerFactory);
+        factory.setConcurrency(1);
+        factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
+        return factory;
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
     private <T> ConsumerFactory<String, T> buildConsumerFactory(Class<T> targetType) {
