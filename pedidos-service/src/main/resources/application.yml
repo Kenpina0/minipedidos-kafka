@@ -48,8 +48,11 @@ spring:
 # ===================== SEGURIDAD JWT (IDaaS) =====================
 app:
   jwt:
-    # En producción este secreto se reemplaza por la validación de firma
-    # RS256 contra el JWKS publicado por el IDaaS (Keycloak/Auth0/Entra ID).
+    # Modo IDaaS real (Keycloak): si jwk-set-uri está definido, el backend
+    # valida la firma RS256 contra el JWKS publicado por el proveedor.
+    jwk-set-uri: ${JWT_JWK_SET_URI:}
+    issuer: ${JWT_ISSUER:}
+    # Secreto HS256 usado solo por el endpoint de token de demo/fallback.
     secret: ${JWT_SECRET:minipedidos-super-secret-key-change-me-2025-dsy1107}
     expiration-seconds: ${JWT_EXPIRATION:3600}
     enabled: ${JWT_ENABLED:true}

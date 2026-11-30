@@ -1,12 +1,9 @@
 # =============================================================================
-#  MiniPedidos - Stack completo (Kafka + RabbitMQ + microservicios + frontend)
+#  MiniPedidos - Stack completo (Kafka + RabbitMQ + PostgreSQL + Keycloak +
+#  microservicios + frontend)
 #
 #  Levanta TODO con un solo comando:
 #     docker compose -f infra/docker-compose.yml up -d --build
-#
-#  Alternativa equivalente (sin include):
-#     docker compose -f infra/docker-compose-kafka.yml \
-#                    -f infra/docker-compose-rabbit.yml up -d
 #
 #  URLs:
 #     Frontend ............... http://localhost:4200
@@ -14,7 +11,9 @@
 #     kafka-admin-service .... http://localhost:8081
 #     rabbit-admin-service ... http://localhost:8082
 #     Kafka-UI ............... http://localhost:8085
-#     RabbitMQ Management .... http://localhost:15672  (guest/guest)
+#     Keycloak (IDaaS) ....... http://localhost:8088  (admin/admin)
+#     RabbitMQ Management .... http://localhost:15672 (guest/guest)
+#     PostgreSQL ............. localhost:5432 (minipedidos/minipedidos)
 # =============================================================================
 name: minipedidos
 
@@ -23,6 +22,44 @@ include:
   - docker-compose-rabbit.yml
 
 services:
+  # --------------------------- BASE DE DATOS CLOUD ---------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: minipedidos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-minipedidos}
+      POSTGRES_USER: ${DB_USER:-minipedidos}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-minipedidos}
+      TZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-minipedidos} -d ${DB_NAME:-minipedidos}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [minipedidos-kafka-net]
+
+  # ------------------------------- IDaaS ------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0.6
+    container_name: minipedidos-keycloak
+    command: ["start-dev", "--import-realm", "--http-port=8080", "--hostname-strict=false"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "8088:8080"
+    volumes:
+      - ./keycloak/realm-minipedidos.json:/opt/keycloak/data/import/realm-minipedidos.json:ro
+    networks: [minipedidos-kafka-net]
+
+  # --------------------------- MICROSERVICIOS -------------------------------
   pedidos-service:
     build:
       context: ..
@@ -37,11 +74,22 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
+      # Base de datos cloud (PostgreSQL). En AWS se reemplaza DB_URL por el
+      # endpoint de RDS o la IP privada de la instancia EC2.
+      DB_URL: "jdbc:postgresql://postgres:5432/minipedidos"
+      DB_USER: "minipedidos"
+      DB_PASSWORD: "minipedidos"
+      JPA_DDL_AUTO: "update"
+      # IDaaS real: validacion RS256 contra el JWKS de Keycloak
+      JWT_JWK_SET_URI: "http://keycloak:8080/realms/minipedidos/protocol/openid-connect/certs"
+      JWT_ISSUER: "http://localhost:8088/realms/minipedidos"
       APP_JWT_SECRET: "minipedidos-super-secret-key-for-jwt-hs256-2025-change-me"
       APP_CORS_ALLOWED_ORIGINS: "http://localhost:4200,http://localhost:8085"
     depends_on:
       kafka-1: {condition: service_healthy}
       rabbitmq-1: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_started}
     networks: [minipedidos-kafka-net, minipedidos-rabbit-net]
 
   kafka-admin-service:
@@ -87,6 +135,7 @@ services:
       - pedidos-service
       - kafka-admin-service
       - rabbit-admin-service
+      - keycloak
     networks: [minipedidos-kafka-net]
 
 networks:
@@ -94,3 +143,6 @@ networks:
     external: true
   minipedidos-rabbit-net:
     external: true
+
+volumes:
+  postgres-data: {}

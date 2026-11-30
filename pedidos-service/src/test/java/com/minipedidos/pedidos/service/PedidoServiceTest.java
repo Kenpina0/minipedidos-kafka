@@ -3,40 +3,72 @@ package com.minipedidos.pedidos.service;
 import com.minipedidos.common.dto.PedidoRequest;
 import com.minipedidos.common.dto.PedidoResponse;
 import com.minipedidos.common.event.PedidoCreadoEvent;
+import com.minipedidos.pedidos.entity.PedidoEntity;
 import com.minipedidos.pedidos.producer.KafkaEventProducer;
 import com.minipedidos.pedidos.producer.RabbitPedidoProducer;
+import com.minipedidos.pedidos.repository.PedidoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Pruebas basicas de la logica de negocio de pedidos.
- * Verifican que el mismo evento de dominio se publique por los dos canales
- * (RabbitMQ y Kafka) y que el estado inicial sea PENDIENTE.
+ * Verifican que el pedido se persista (repositorio JPA) y que el mismo evento
+ * de dominio se publique por los dos canales (RabbitMQ y Kafka).
  */
 class PedidoServiceTest {
 
     private KafkaEventProducer kafkaProducer;
     private RabbitPedidoProducer rabbitProducer;
+    private PedidoRepository pedidoRepository;
     private PedidoService service;
 
     @BeforeEach
     void setUp() {
         kafkaProducer = mock(KafkaEventProducer.class);
         rabbitProducer = mock(RabbitPedidoProducer.class);
-        service = new PedidoService(kafkaProducer, rabbitProducer);
+        pedidoRepository = mock(PedidoRepository.class);
+
+        Map<Long, PedidoEntity> store = new LinkedHashMap<>();
+        AtomicLong secuencia = new AtomicLong(1000);
+
+        when(pedidoRepository.save(any(PedidoEntity.class))).thenAnswer(inv -> {
+            PedidoEntity e = inv.getArgument(0);
+            if (e.getPedidoId() == null) {
+                e.setPedidoId(secuencia.incrementAndGet());
+            }
+            store.put(e.getPedidoId(), e);
+            return e;
+        });
+        when(pedidoRepository.findById(anyLong()))
+                .thenAnswer(inv -> Optional.ofNullable(store.get(inv.getArgument(0))));
+        when(pedidoRepository.findAllByOrderByPedidoIdAsc())
+                .thenAnswer(inv -> store.values().stream()
+                        .sorted(Comparator.comparing(PedidoEntity::getPedidoId))
+                        .toList());
+
+        service = new PedidoService(pedidoRepository, kafkaProducer, rabbitProducer);
     }
 
     @Test
-    @DisplayName("crearPedido publica en RabbitMQ y Kafka con estado PENDIENTE")
+    @DisplayName("crearPedido persiste y publica en RabbitMQ y Kafka con estado PENDIENTE")
     void crearPedidoPublicaEnAmbosCanales() {
         PedidoRequest request = new PedidoRequest();
         request.setCliente("Ana");
@@ -50,6 +82,8 @@ class PedidoServiceTest {
         assertThat(response.cliente()).isEqualTo("Ana");
         assertThat(response.producto()).isEqualTo("Teclado");
         assertThat(response.correlationId()).isNotBlank();
+
+        verify(pedidoRepository, times(1)).save(any(PedidoEntity.class));
 
         ArgumentCaptor<PedidoCreadoEvent> captor = ArgumentCaptor.forClass(PedidoCreadoEvent.class);
         verify(rabbitProducer, times(1)).enviarPedido(captor.capture());
@@ -120,7 +154,7 @@ class PedidoServiceTest {
     }
 
     @Test
-    @DisplayName("si Kafka falla, Rabbit ya recibio el evento y la excepcion se propaga")
+    @DisplayName("si Kafka falla, el pedido ya quedo persistido y Rabbit recibio el evento")
     void fallaKafkaPropagaExcepcion() {
         doThrow(new RuntimeException("broker caido"))
                 .when(kafkaProducer).publicarPedidoCreado(any());
@@ -136,6 +170,7 @@ class PedidoServiceTest {
             assertThat(ex).hasMessageContaining("broker");
         }
 
+        verify(pedidoRepository, times(1)).save(any(PedidoEntity.class));
         verify(rabbitProducer, times(1)).enviarPedido(any());
     }
 }
