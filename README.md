@@ -51,9 +51,11 @@ minipedidos-kafka/
 │   └── src/main/java/com/minipedidos/pedidos/
 │       ├── config/                # KafkaConfig, RabbitMQConfig, WebConfig
 │       ├── controller/            # PedidoController, AuthController
-│       ├── consumer/              # 3 consumidores Kafka + 3 consumidores Rabbit
+│       ├── consumer/              # 3 Kafka + 3 Rabbit + DlqRabbitConsumer + KafkaDltConsumer
+│       ├── entity/                # PedidoEntity (JPA)
+│       ├── repository/            # PedidoRepository (Spring Data JPA)
 │       ├── producer/              # KafkaEventProducer, RabbitPedidoProducer
-│       ├── service/               # PedidoService, JwtService
+│       ├── service/               # PedidoService (transaccional), JwtService (RS256/HS256)
 │       ├── filter/                # JwtAuthFilter
 │       └── exception/             # GlobalExceptionHandler
 ├── kafka-admin-service/           # Administración de Kafka vía AdminClient
@@ -62,7 +64,11 @@ minipedidos-kafka/
 ├── infra/
 │   ├── docker-compose-kafka.yml   # 3 Zookeeper + 3 brokers + Kafka-UI
 │   ├── docker-compose-rabbit.yml  # Clúster RabbitMQ de 2 nodos + management
-│   ├── docker-compose.yml         # Stack completo (incluye los dos anteriores)
+│   ├── docker-compose-db.yml      # PostgreSQL 16 autónomo
+│   ├── docker-compose.yml         # Stack completo (+ postgres + keycloak)
+│   ├── cloud/                     # Clúster RabbitMQ para AWS EC2 + guía RDS/EC2
+│   ├── keycloak/                  # realm-minipedidos.json (IDaaS)
+│   ├── kafka/                     # zookeeper-1/2/3.properties + server-1/2/3.properties
 │   ├── docker/                    # Dockerfiles de los 3 microservicios
 │   └── rabbitmq/                  # rabbitmq.conf, enabled_plugins, init-cluster.sh
 ├── scripts/                       # Utilidades de demo y operación
@@ -95,10 +101,12 @@ Servicios y URLs:
 | Servicio | URL | Credenciales |
 |---|---|---|
 | Frontend Angular | http://localhost:4200 | `estudiante` / `minipedidos` |
-| pedidos-service | http://localhost:8080 | JWT |
+| pedidos-service | http://localhost:8080 | JWT (RS256 o HS256) |
 | kafka-admin-service | http://localhost:8081 | — |
 | rabbit-admin-service | http://localhost:8082 | — |
 | Kafka-UI | http://localhost:8085 | — |
+| Keycloak (IDaaS) | http://localhost:8088 | `estudiante` / `minipedidos` |
+| PostgreSQL | localhost:5432 | `minipedidos` / `minipedidos` |
 | RabbitMQ Management | http://localhost:15672 | `guest` / `guest` |
 | RabbitMQ nodo 2 | http://localhost:15673 | `guest` / `guest` |
 
@@ -271,11 +279,24 @@ registran el resultado; la lógica de negocio vive en `service/`. Los `@KafkaLis
 ### 7.6 Seguridad
 
 `JwtAuthFilter` (extiende `OncePerRequestFilter`) intercepta todas las peticiones, excepto
-`/api/auth`, `/api/public`, `/actuator`, `/swagger` y `OPTIONS` (CORS). Valida la firma
-HMAC-SHA256 y la expiración con jjwt 0.12.6, y publica `usuario` y `roles` como atributos
-de la request. El frontend guarda el token en `localStorage` y un `HttpInterceptor`
-funcional lo adjunta en cada llamada. En un despliegue real el emisor es el **IDaaS**
-(OAuth2/OIDC); el contrato de claims (`sub`, `roles`, `iss`, `iat`, `exp`) es el mismo.
+`/api/auth`, `/api/public`, `/actuator`, `/swagger` y `OPTIONS` (CORS), y publica
+`usuario` y `roles` como atributos de la request.
+
+`JwtService` trabaja en **dos modos**:
+
+1. **IDaaS real (RS256)** — si `app.jwt.jwk-set-uri` está definido, construye un
+   `NimbusJwtDecoder` contra el JWKS de Keycloak y valida firma, expiración e
+   `issuer`. Los roles se leen de `realm_access.roles` (Keycloak) o del claim
+   plano `roles`.
+2. **Demo (HS256)** — si no hay JWKS configurado, valida con la clave compartida
+   de jjwt 0.12.6, para que la aplicación siga funcionando sin Keycloak.
+
+El realm `minipedidos` se importa automáticamente al arrancar Keycloak
+(`infra/keycloak/realm-minipedidos.json`): roles `USER`/`ADMIN`, usuario
+`estudiante` y cliente público `minipedidos-frontend` con *direct access grants*
+y PKCE. El frontend obtiene el token real desde
+`/realms/minipedidos/protocol/openid-connect/token` y solo cae al emisor demo si
+Keycloak no responde.
 
 ---
 
@@ -286,7 +307,8 @@ funcional lo adjunta en cada llamada. En un despliegue real el emisor es el **ID
 ./scripts/describir-topicos.sh          # líder, réplicas, ISR, configs efectivas
 ./scripts/producir-pedidos.sh 20        # produce 20 pedidos con clave = pedidoId
 ./scripts/consumer-groups-lag.sh        # grupos, offsets y lag por partición
-./scripts/ver-dlq.sh                    # contenido de los DLT y de las DLQ
+./scripts/ver-dlq.sh                    # contenido de los DLT/DLQ + x-death y logs
+./scripts/desplegar-rabbit-cloud.sh     # despliega el clúster RabbitMQ en AWS EC2
 ./scripts/inicializar-rabbit-cluster.sh # une los 2 nodos y declara la topología
 ./scripts/demo-completa.sh              # recorrido end-to-end para el video de EP6
 ./scripts/levantar-cluster-local.sh     # clúster Kafka nativo sin Docker (ZK + 3 brokers)
@@ -298,6 +320,8 @@ funcional lo adjunta en cada llamada. En un despliegue real el emisor es el **ID
 
 - [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — diagramas, decisiones y flujo de eventos
 - [`docs/MAPEO_RUBRICA_EP5.md`](docs/MAPEO_RUBRICA_EP5.md) — cada ítem de la pauta y dónde está resuelto
+- [`docs/MAPEO_RUBRICA_EFT.md`](docs/MAPEO_RUBRICA_EFT.md) — **mapeo de los 12 indicadores de la EFT (20% + 80%)** con evidencia y guion de video
+- [`infra/cloud/README.md`](infra/cloud/README.md) — despliegue en AWS Academy: RDS PostgreSQL y clúster RabbitMQ en EC2
 - [`docs/COMO_HACERLO_FUNCIONAR.md`](docs/COMO_HACERLO_FUNCIONAR.md) — cómo levantar todo desde cero (Docker y local) + checklist de verificación
 - [`docs/GUIA_DEMO_EP6.md`](docs/GUIA_DEMO_EP6.md) — guion paso a paso del video de presentación
 - [`docs/presentacion/EP6_MiniPedidos_Kafka.pptx`](docs/presentacion/EP6_MiniPedidos_Kafka.pptx) — deck de 19 diapositivas (9,6 min) con notas del orador

@@ -1,0 +1,85 @@
+# =============================================================================
+# MiniPedidos - Cluster RabbitMQ para la NUBE (AWS EC2)
+# -----------------------------------------------------------------------------
+# Levanta 2 nodos RabbitMQ en una misma instancia EC2 (o en 2 instancias con
+# Docker Swarm / red overlay). Cumple el indicador de rubrica:
+#   "Levanta un cluster RabbitMQ en la nube utilizando docker-compose" (8%)
+#
+# Uso:
+#   cd infra/cloud
+#   docker compose -f docker-compose-rabbit-cloud.yml up -d
+#   docker compose -f docker-compose-rabbit-cloud.yml logs -f rabbit-cluster-init
+#
+# Puertos expuestos en el host:
+#   Nodo 1: 5672 (AMQP)  / 15672 (Management UI)
+#   Nodo 2: 5673 (AMQP)  / 15673 (Management UI)
+# =============================================================================
+name: minipedidos-rabbit-cloud
+
+x-rabbit-common: &rabbit-common
+  image: rabbitmq:3.13-management
+  restart: unless-stopped
+  environment:
+    RABBITMQ_ERLANG_COOKIE: "MINIPEDIDOS_CLOUD_COOKIE_2025"
+    RABBITMQ_DEFAULT_USER: "minipedidos"
+    RABBITMQ_DEFAULT_PASS: "minipedidos"
+  healthcheck:
+    test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+    interval: 15s
+    timeout: 10s
+    retries: 10
+    start_period: 30s
+  networks:
+    - rabbit-cloud-net
+
+services:
+  rabbit1:
+    <<: *rabbit-common
+    container_name: minipedidos-rabbit1-cloud
+    hostname: rabbit1
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbit1-data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+
+  rabbit2:
+    <<: *rabbit-common
+    container_name: minipedidos-rabbit2-cloud
+    hostname: rabbit2
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    volumes:
+      - rabbit2-data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+
+  # Servicio efimero que une rabbit2 al cluster de rabbit1 (usa rabbitmqctl
+  # join_cluster). Se ejecuta una sola vez y termina.
+  rabbit-cluster-init:
+    image: rabbitmq:3.13-management
+    container_name: minipedidos-rabbit-cluster-init
+    depends_on:
+      rabbit1:
+        condition: service_healthy
+      rabbit2:
+        condition: service_healthy
+    environment:
+      RABBITMQ_ERLANG_COOKIE: "MINIPEDIDOS_CLOUD_COOKIE_2025"
+    volumes:
+      - ./init-cluster.sh:/init-cluster.sh:ro
+    entrypoint: ["/bin/bash", "/init-cluster.sh"]
+    restart: "no"
+    networks:
+      - rabbit-cloud-net
+
+volumes:
+  rabbit1-data:
+  rabbit2-data:
+
+networks:
+  rabbit-cloud-net:
+    driver: bridge
