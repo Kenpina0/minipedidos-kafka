@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Levanta el clúster Kafka nativo (sin Docker) para la demo EP6:
-#   1 Zookeeper (2181) + 3 brokers (9092, 9093, 9094)
+# Levanta el cluster Kafka nativo (sin Docker) para la demo EFT:
+#   3 Zookeeper (2181, 2182, 2183) + 3 brokers (9092, 9093, 9094)
 # Uso:
 #   KAFKA_HOME=/ruta/a/kafka bash scripts/levantar-cluster-local.sh
-# Si no defines KAFKA_HOME se asume que los scripts están en el PATH.
+# Si no defines KAFKA_HOME se asume que los scripts estan en el PATH.
 # =====================================================================
 set -euo pipefail
 
@@ -27,9 +27,17 @@ if [[ -z "$ZK_START" || -z "$K_START" ]]; then
   exit 1
 fi
 
-echo "==> 1/3 Zookeeper en 2181"
+echo "==> 1/3 Zookeeper: 3 nodos (2181, 2182, 2183)"
+for i in 1 2 3; do
+  mkdir -p "$ROOT/data/zookeeper-$i"
+  echo "$i" > "$ROOT/data/zookeeper-$i/myid"
+done
 KAFKA_HEAP_OPTS="-Xms64m -Xmx192m" "$ZK_START" -daemon "$CONF/zookeeper.properties"
-sleep 6
+sleep 3
+KAFKA_HEAP_OPTS="-Xms64m -Xmx192m" "$ZK_START" -daemon "$CONF/zookeeper-2.properties"
+sleep 3
+KAFKA_HEAP_OPTS="-Xms64m -Xmx192m" "$ZK_START" -daemon "$CONF/zookeeper-3.properties"
+sleep 8
 
 echo "==> 2/3 Brokers 1, 2 y 3 (9092, 9093, 9094)"
 for i in 1 2 3; do
@@ -38,7 +46,7 @@ for i in 1 2 3; do
 done
 sleep 12
 
-echo "==> 3/3 Esperando a que los 3 brokers estén registrados"
+echo "==> 3/3 Esperando a que los 3 brokers esten registrados"
 for intento in $(seq 1 20); do
   LISTOS=$("${KAFKA_HOME:+$KAFKA_HOME/bin/}kafka-broker-api-versions.sh" \
             --bootstrap-server localhost:9092 2>/dev/null | grep -c "id:" || true)
@@ -49,7 +57,12 @@ for intento in $(seq 1 20); do
   sleep 3
 done
 
-echo "==> Creando tópicos (3 particiones, factor de réplica 3)"
+echo "==> Verificando quorum de Zookeeper"
+for p in 2181 2182 2183; do
+  echo "    zookeeper:$p -> $(echo ruok | nc -w 2 localhost "$p" 2>/dev/null || echo sin-respuesta)"
+done
+
+echo "==> Creando topicos (3 particiones, factor de replica 3)"
 bash "$ROOT/scripts/crear-topicos-kafka.sh"
 
 echo
